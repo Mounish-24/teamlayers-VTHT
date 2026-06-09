@@ -10,7 +10,8 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { 
     Download, RefreshCw, CheckSquare, Square, 
-    User, BookOpen, Hash, GraduationCap, ClipboardCheck, ArrowLeft, CheckCircle2
+    User, BookOpen, Hash, GraduationCap, ClipboardCheck, ArrowLeft, CheckCircle2,
+    Calendar, Layers // <-- Added icons for Year and Semester
 } from 'lucide-react';
 
 function ProgressContent() {
@@ -104,7 +105,8 @@ function ProgressContent() {
                 body: [
                     ['Staff Name:', courseHeader.staff_name, 'Staff ID:', facultyId],
                     ['Subject:', courseHeader.subject_name, 'Sub Code:', courseHeader.subject_id],
-                    ['Section:', courseHeader.section, 'Completion:', `${calculatePercentage()}%`]
+                    ['Section:', courseHeader.section, 'Completion:', `${calculatePercentage()}%`],
+                    ['Year:', selectedCourse?.year ? `Year ${selectedCourse.year}` : 'N/A', 'Semester:', selectedCourse?.semester ? `Semester ${selectedCourse.semester}` : 'N/A'] // <-- Added to PDF
                 ],
                 theme: 'plain',
                 styles: { fontSize: 9, cellPadding: 2 }
@@ -172,142 +174,178 @@ function ProgressContent() {
             <Navbar />
             <div className="max-w-7xl mx-auto px-4 py-8 w-full flex-grow">
                 
-                <div className="flex flex-col md:flex-row justify-between items-center mb-8 border-b-2 border-slate-100 pb-6 gap-4">
-                    <div className="flex items-center gap-4 w-full md:w-auto">
-                        <button 
-                            onClick={() => router.back()} 
-                            className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-600"
-                        >
-                            <ArrowLeft size={24} />
-                        </button>
-                        <div className="text-center md:text-left">
-                            <h1 className="text-3xl font-black text-blue-900 tracking-tighter uppercase">Vel Tech High Tech</h1>
-                            <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Course Progress Overview</p>
+                <div className="flex flex-col xl:flex-row justify-between items-center mb-8 border-b-2 border-slate-100 pb-6 gap-4">
+                    <div className="flex flex-col md:flex-row items-center gap-4 w-full xl:w-auto">
+                        <div className="flex items-center gap-4 w-full md:w-auto">
+                            <button 
+                                onClick={() => router.back()} 
+                                className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-600"
+                            >
+                                <ArrowLeft size={24} />
+                            </button>
+                            <div className="text-center md:text-left">
+                                <h1 className="text-3xl font-black text-blue-900 tracking-tighter uppercase">Vel Tech High Tech</h1>
+                                <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Course Progress Overview</p>
+                            </div>
                         </div>
+
+                        {courses.length > 0 && (
+                            <div className="mt-4 md:mt-0 md:ml-6 flex flex-col sm:flex-row items-center gap-3 xl:border-l-2 border-slate-200 xl:pl-6 w-full md:w-auto">
+                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
+                                    Subject:
+                                </label>
+                                <select 
+                                    value={`${selectedCourse?.code}|${selectedCourse?.section}`}
+                                    onChange={(e) => {
+                                        const [code, section] = e.target.value.split('|');
+                                        const course = courses.find(c => c.code === code && c.section === section);
+                                        if (course) setSelectedCourse(course);
+                                    }}
+                                    className="bg-slate-50 border-2 border-slate-200 text-blue-900 text-sm font-bold rounded-xl focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none cursor-pointer shadow-sm hover:bg-slate-100 transition-colors w-full sm:w-auto min-w-[250px]"
+                                >
+                                    {courses.map((c, i) => (
+                                        <option key={i} value={`${c.code}|${c.section}`}>
+                                            {c.code} {c.title ? `- ${c.title}` : ''} (Sec {c.section} | Y{c.year} S{c.semester}) 
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
                     </div>
-                    <button onClick={downloadPDF} className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl flex items-center gap-2 font-black text-xs uppercase shadow-lg">
+                    <button onClick={downloadPDF} className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl flex items-center gap-2 font-black text-xs uppercase shadow-lg w-full md:w-auto justify-center">
                         <Download size={18} /> Download PDF Report
                     </button>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    <div className="lg:col-span-4 space-y-6">
-                        <div className="bg-slate-50 rounded-3xl p-8 border-2 border-slate-100 shadow-sm">
-                            <h3 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Total Course Completion</h3>
-                            <div className="text-7xl font-black text-blue-900 mb-4">{calculatePercentage()}%</div>
-                            <div className="w-full bg-white h-4 rounded-full border-2 p-0.5 overflow-hidden">
-                                <div className="h-full bg-blue-600 rounded-full transition-all" style={{ width: `${calculatePercentage()}%` }}></div>
-                            </div>
-                        </div>
-
-                        <div className="bg-white rounded-3xl p-6 border-2 border-slate-100">
-                            <h3 className="font-black text-sm uppercase mb-4 border-b pb-2 flex items-center gap-2">
-                                <ClipboardCheck size={18} className="text-blue-600" /> Mandatory Tasks
-                            </h3>
-                            <div className="grid grid-cols-1 gap-3">
-                                <div className={`flex items-center justify-between p-4 rounded-2xl border-2 ${progressData?.assignments_count >= 1 ? 'border-green-200 bg-green-50' : 'border-slate-50'}`}>
-                                    <span className="text-xs font-black">ASSIGNMENT 1</span>
-                                    {progressData?.assignments_count >= 1 ? <CheckSquare className="text-green-600" /> : <Square className="text-slate-200" />}
-                                </div>
-                                <div className={`flex items-center justify-between p-4 rounded-2xl border-2 ${progressData?.assignments_count >= 2 ? 'border-green-200 bg-green-50' : 'border-slate-50'}`}>
-                                    <span className="text-xs font-black">ASSIGNMENT 2</span>
-                                    {progressData?.assignments_count >= 2 ? <CheckSquare className="text-green-600" /> : <Square className="text-slate-200" />}
-                                </div>
-                            </div>
-                        </div>
+                {courses.length === 0 ? (
+                    <div className="text-center py-20 bg-slate-50 rounded-3xl border-2 border-slate-100">
+                        <BookOpen size={48} className="mx-auto text-slate-300 mb-4" />
+                        <h2 className="text-xl font-black text-slate-500 uppercase">No Subjects Assigned</h2>
+                        <p className="text-sm text-slate-400 mt-2">You currently have no courses mapped to your profile.</p>
                     </div>
+                ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        <div className="lg:col-span-4 space-y-6">
+                            <div className="bg-slate-50 rounded-3xl p-8 border-2 border-slate-100 shadow-sm">
+                                <h3 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Total Course Completion</h3>
+                                <div className="text-7xl font-black text-blue-900 mb-4">{calculatePercentage()}%</div>
+                                <div className="w-full bg-white h-4 rounded-full border-2 p-0.5 overflow-hidden">
+                                    <div className="h-full bg-blue-600 rounded-full transition-all" style={{ width: `${calculatePercentage()}%` }}></div>
+                                </div>
+                            </div>
 
-                    <div className="lg:col-span-8 space-y-6">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            {[
-                                { label: 'Staff Name', val: courseHeader.staff_name, icon: User },
-                                { label: 'Subject ID', val: courseHeader.subject_id, icon: Hash },
-                                { label: 'Subject', val: courseHeader.subject_name, icon: BookOpen },
-                                { label: 'Section', val: courseHeader.section, icon: GraduationCap }
-                            ].map((item, idx) => (
-                                <div key={idx} className="bg-slate-900 text-white p-4 rounded-2xl">
-                                    <p className="text-[8px] font-black uppercase text-slate-400 mb-1">{item.label}</p>
-                                    <div className="flex items-center gap-2">
-                                        <item.icon size={12} className="text-blue-400"/>
-                                        <span className="text-[10px] font-bold truncate">{item.val}</span>
+                            <div className="bg-white rounded-3xl p-6 border-2 border-slate-100">
+                                <h3 className="font-black text-sm uppercase mb-4 border-b pb-2 flex items-center gap-2">
+                                    <ClipboardCheck size={18} className="text-blue-600" /> Mandatory Tasks
+                                </h3>
+                                <div className="grid grid-cols-1 gap-3">
+                                    <div className={`flex items-center justify-between p-4 rounded-2xl border-2 ${progressData?.assignments_count >= 1 ? 'border-green-200 bg-green-50' : 'border-slate-50'}`}>
+                                        <span className="text-xs font-black">ASSIGNMENT 1</span>
+                                        {progressData?.assignments_count >= 1 ? <CheckSquare className="text-green-600" /> : <Square className="text-slate-200" />}
+                                    </div>
+                                    <div className={`flex items-center justify-between p-4 rounded-2xl border-2 ${progressData?.assignments_count >= 2 ? 'border-green-200 bg-green-50' : 'border-slate-50'}`}>
+                                        <span className="text-xs font-black">ASSIGNMENT 2</span>
+                                        {progressData?.assignments_count >= 2 ? <CheckSquare className="text-green-600" /> : <Square className="text-slate-200" />}
                                     </div>
                                 </div>
-                            ))}
+                            </div>
                         </div>
 
-                        <div className="bg-white border-2 border-slate-900 rounded-3xl overflow-hidden shadow-xl">
-                            <div className="bg-slate-900 text-white p-4 text-center font-black uppercase text-xs tracking-widest">
-                                Unit Syllabus Milestones
+                        <div className="lg:col-span-8 space-y-6">
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                {[
+                                    { label: 'Staff Name', val: courseHeader.staff_name, icon: User },
+                                    { label: 'Subject ID', val: courseHeader.subject_id, icon: Hash },
+                                    { label: 'Subject', val: courseHeader.subject_name, icon: BookOpen },
+                                    { label: 'Section', val: courseHeader.section, icon: GraduationCap },
+                                    { label: 'Target Year', val: selectedCourse?.year ? `Year ${selectedCourse.year}` : 'N/A', icon: Calendar }, // <-- Added Year
+                                    { label: 'Semester', val: selectedCourse?.semester ? `Sem ${selectedCourse.semester}` : 'N/A', icon: Layers } // <-- Added Semester
+                                ].map((item, idx) => (
+                                    <div key={idx} className="bg-slate-900 text-white p-4 rounded-2xl">
+                                        <p className="text-[8px] font-black uppercase text-slate-400 mb-1">{item.label}</p>
+                                        <div className="flex items-center gap-2">
+                                            <item.icon size={12} className="text-blue-400"/>
+                                            <span className="text-[10px] font-bold truncate">{item.val}</span>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
-                            <div className="divide-y-2 divide-slate-100">
-                                {progressData?.units.map((u: any) => {
-                                    // Use the backend's required_count instead of hardcoded 5
-                                    const req = u.required_count || 5;
-                                    const progressPercent = Math.min((u.topic_count / req) * 100, 100);
 
-                                    return (
-                                        <div key={u.unit} className="p-6 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                                            <div className="flex items-center gap-4">
-                                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg transition-colors ${u.completed ? 'bg-green-600 text-white shadow-md' : 'bg-slate-100 text-slate-400'}`}>
-                                                    {u.unit}
+                            <div className="bg-white border-2 border-slate-900 rounded-3xl overflow-hidden shadow-xl">
+                                <div className="bg-slate-900 text-white p-4 text-center font-black uppercase text-xs tracking-widest">
+                                    Unit Syllabus Milestones
+                                </div>
+                                <div className="divide-y-2 divide-slate-100">
+                                    {progressData?.units.map((u: any) => {
+                                        // Use the backend's required_count instead of hardcoded 5
+                                        const req = u.required_count || 5;
+                                        const progressPercent = Math.min((u.topic_count / req) * 100, 100);
+
+                                        return (
+                                            <div key={u.unit} className="p-6 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                                                <div className="flex items-center gap-4">
+                                                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg transition-colors ${u.completed ? 'bg-green-600 text-white shadow-md' : 'bg-slate-100 text-slate-400'}`}>
+                                                        {u.unit}
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="font-black text-blue-900 uppercase text-sm">Unit Module {u.unit}</h4>
+                                                        <p className="text-[10px] text-slate-500 font-bold uppercase">
+                                                            {u.topic_count || 0} / {req} Files Uploaded
+                                                        </p>
+                                                        {!u.completed && (
+                                                            <div className="w-24 h-1 bg-slate-100 rounded-full mt-1 overflow-hidden">
+                                                                <div className="h-full bg-blue-500" style={{ width: `${progressPercent}%` }}></div>
+                                                            </div>
+                                                        )}
+                                                    </div>
                                                 </div>
                                                 <div>
-                                                    <h4 className="font-black text-blue-900 uppercase text-sm">Unit Module {u.unit}</h4>
-                                                    <p className="text-[10px] text-slate-500 font-bold uppercase">
-                                                        {u.topic_count || 0} / {req} Files Uploaded
-                                                    </p>
-                                                    {!u.completed && (
-                                                        <div className="w-24 h-1 bg-slate-100 rounded-full mt-1 overflow-hidden">
-                                                            <div className="h-full bg-blue-500" style={{ width: `${progressPercent}%` }}></div>
+                                                    {u.completed ? (
+                                                        <div className="flex items-center gap-2 bg-green-50 text-green-700 px-4 py-2 rounded-xl border border-green-200">
+                                                            <CheckCircle2 size={18} />
+                                                            <span className="text-[10px] font-black uppercase hidden sm:inline">Completed</span>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex items-center gap-2 bg-slate-50 text-slate-400 px-4 py-2 rounded-xl border border-slate-200">
+                                                            <Square size={18} />
+                                                            <span className="text-[10px] font-black uppercase italic hidden sm:inline">In Progress</span>
                                                         </div>
                                                     )}
                                                 </div>
                                             </div>
-                                            <div>
-                                                {u.completed ? (
-                                                    <div className="flex items-center gap-2 bg-green-50 text-green-700 px-4 py-2 rounded-xl border border-green-200">
-                                                        <CheckCircle2 size={18} />
-                                                        <span className="text-[10px] font-black uppercase">Completed</span>
-                                                    </div>
-                                                ) : (
-                                                    <div className="flex items-center gap-2 bg-slate-50 text-slate-400 px-4 py-2 rounded-xl border border-slate-200">
-                                                        <Square size={18} />
-                                                        <span className="text-[10px] font-black uppercase italic">In Progress</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="border-2 border-slate-100 rounded-3xl p-6">
-                                <h4 className="font-black text-xs uppercase mb-4 text-center border-b pb-2">Question Bank</h4>
-                                <div className="flex justify-around">
-                                    {[1,2,3,4,5].map(i => (
-                                        <div key={i} className="flex flex-col items-center gap-1">
-                                            <span className="text-[9px] font-bold text-slate-400">U{i}</span>
-                                            {progressData?.units[i-1]?.qb_done ? <CheckSquare className="text-green-600"/> : <Square className="text-slate-200"/>}
-                                        </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
-                            <div className="border-2 border-slate-100 rounded-3xl p-6">
-                                <h4 className="font-black text-xs uppercase mb-4 text-center border-b pb-2">Lecture Videos</h4>
-                                <div className="flex justify-around">
-                                    {[1,2,3,4,5].map(i => (
-                                        <div key={i} className="flex flex-col items-center gap-1">
-                                            <span className="text-[9px] font-bold text-slate-400">U{i}</span>
-                                            {progressData?.units[i-1]?.video_done ? <CheckSquare className="text-red-600"/> : <Square className="text-slate-200"/>}
-                                        </div>
-                                    ))}
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="border-2 border-slate-100 rounded-3xl p-6">
+                                    <h4 className="font-black text-xs uppercase mb-4 text-center border-b pb-2">Question Bank</h4>
+                                    <div className="flex justify-around">
+                                        {[1,2,3,4,5].map(i => (
+                                            <div key={i} className="flex flex-col items-center gap-1">
+                                                <span className="text-[9px] font-bold text-slate-400">U{i}</span>
+                                                {progressData?.units[i-1]?.qb_done ? <CheckSquare className="text-green-600"/> : <Square className="text-slate-200"/>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="border-2 border-slate-100 rounded-3xl p-6">
+                                    <h4 className="font-black text-xs uppercase mb-4 text-center border-b pb-2">Lecture Videos</h4>
+                                    <div className="flex justify-around">
+                                        {[1,2,3,4,5].map(i => (
+                                            <div key={i} className="flex flex-col items-center gap-1">
+                                                <span className="text-[9px] font-bold text-slate-400">U{i}</span>
+                                                {progressData?.units[i-1]?.video_done ? <CheckSquare className="text-red-600"/> : <Square className="text-slate-200"/>}
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                )}
             </div>
             <Footer />
         </div>
